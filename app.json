@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Recall",
+    "slug": "Recall",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logo/Logo.png",
+    "scheme": "recall",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Recall needs access to your camera to take event photos.",
+        "NSPhotoLibraryUsageDescription": "Recall needs access to your photo library to save and upload event photos.",
+        "NSPhotoLibraryAddUsageDescription": "Recall needs access to save photos to your library.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "bundleIdentifier": "com.meast04.Recall"
+    },
+    "android": {
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.meast04.Recall"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/logo/Logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "f7644e2d-a83d-4e96-b93f-163e6c7a9054"
+      }
+    }
+  }
+}
