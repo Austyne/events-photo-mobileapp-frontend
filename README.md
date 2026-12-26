@@ -8,14 +8,14 @@ I built the mobile app and the [Spring Boot API](https://github.com/Austyne/even
 
 1. **Create or join an event.** The [event form](components/create-event-form.tsx) collects its name, location and schedule. The [event service](service/eventService.ts) handles creation and membership requests.
 2. **Take a photo.** The [camera screen](app/camera-test.tsx) checks camera permissions, lets the guest switch cameras and captures an image with Expo Camera.
-3. **Upload the image.** The [storage service](service/supabaseService.ts) converts the local file to a blob and sends it to Supabase Storage under an event-specific path. It then posts the image URL to the API.
+3. **Upload the image.** The [storage service](service/supabaseService.ts) converts the local file to a blob and sends it to Supabase Storage under an event-specific path. The event service then sends the image URL to the Recall API under the signed-in account.
 4. **Open the album.** The [event details screen](app/event-details.tsx) refreshes when it regains focus and displays the gallery. Tap a thumbnail to open the full-size image.
 
 The backend stores the event, uploader and image URL in a relational database. Images go directly to storage, so the API only handles metadata. See the [API walkthrough](https://github.com/Austyne/events-photo-mobileapp-backend#try-the-api) to try that part independently.
 
 ## Run the client
 
-Use Node.js with npm, an Expo-compatible development environment and a device with a camera. The project uses Expo SDK 54. Start the [backend with the local profile](https://github.com/Austyne/events-photo-mobileapp-backend#local-development) before testing API requests.
+Use Node.js 22.18+ with npm, an Expo-compatible development environment and a device with a camera. The project uses Expo SDK 54. Start the [backend with the local profile](https://github.com/Austyne/events-photo-mobileapp-backend#local-development) before testing API requests.
 
 1. Install the dependencies from the repository root.
 
@@ -23,15 +23,15 @@ Use Node.js with npm, an Expo-compatible development environment and a device wi
    npm ci
    ```
 
-2. Create a local `.env.local` file with the API base URL. For a simulator that can reach the API on the same host, use the following value.
+2. Copy [.env.example](.env.example) to `.env.local` and set the API base URL. For a simulator that can reach the API on the same host, use the following value.
 
    ```dotenv
    EXPO_PUBLIC_API_URL=http://localhost:8080
    ```
 
-   On a physical phone, replace `localhost` with the development machine’s reachable LAN address. Keep the port and omit the trailing slash.
+   On a physical phone, replace `localhost` with the development machine’s reachable LAN address. Keep the port and omit the trailing slash. Use HTTPS for a deployed API.
 
-3. For camera uploads, use a Supabase project and test bucket you control. The storage URL, client key and bucket name are currently constants in [supabaseService.ts](service/supabaseService.ts). The client builds public image URLs, so use non-sensitive sample photos and a client-safe key.
+3. For photo uploads, set `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` and `EXPO_PUBLIC_SUPABASE_BUCKET` in the same file. Use a test project with a public bucket and an upload policy for the client. Expo bundles these values into the app. Use only a public anon key and keep service-role credentials on the server. Photos use public URLs, so use non-sensitive samples.
 
 4. Start Expo and open the project on your device.
 
@@ -39,18 +39,23 @@ Use Node.js with npm, an Expo-compatible development environment and a device wi
    npx expo start
    ```
 
-## Integration status
+## Authentication
 
-The login screen stores the API token with the signed-in user. The event and photo metadata requests still need to forward that token as a bearer token. With the authenticated Spring Boot API, those calls can return `401` after a successful login. Supabase authorisation is separate from the API login.
+The [login service](service/userService.ts) reads the username and token returned by Spring Boot. The [event service](service/eventService.ts) adds the bearer token to each Recall event request, including photo metadata. Supabase receives its own storage credentials. A `401` ends the current session and prompts you to sign in again.
+
+On Android and iOS, [AuthProvider](context/AuthContext.tsx) stores the session in Expo SecureStore. Rebuild custom development clients after adding this native module. Older builds kept sessions in AsyncStorage, so the first launch after upgrading clears the old session and requires a fresh login. Web sessions last until the page reloads.
 
 ## Checks
 
-Run the linter and TypeScript checks from the project root.
+Run the request tests, linter and TypeScript checks from the project root.
 
 ```bash
+npm test
 npm run lint
 npx tsc --noEmit
 ```
+
+Sign in, create an event and open it. Join the event from a second account, upload a test photo, then reopen the album and confirm the API recorded the correct uploader. After signing out, check that the camera and album are no longer accessible.
 
 For a manual camera check, test permission denial, switching cameras and returning to the album. When testing the complete upload flow, check both the storage object and the event record. A successful upload alone does not confirm that the API saved the URL.
 

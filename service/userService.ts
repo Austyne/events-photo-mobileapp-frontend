@@ -1,32 +1,30 @@
-import { User } from "@/types";
+import type { User } from "@/types";
 
-const loginUser = async (user: User) => {
-    try {
-        const response = await fetch(process.env.EXPO_PUBLIC_API_URL + "/users/login", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(user),
-        });
+export type Session = Readonly<{ username: string; token: string }>;
 
-        if (!response.ok) {
-            const errorData = await response.text();
-            console.error("Server error response:", errorData);
-            throw new Error(`HTTP error! status: ${response.status}, message: ${errorData}`);
-        }
+export function parseSession(value: unknown): Session {
+  if (
+    !value || typeof value !== "object" ||
+    !("username" in value) || typeof value.username !== "string" || !value.username.trim() ||
+    !("token" in value) || typeof value.token !== "string" || !/^\S+$/.test(value.token)
+  ) {
+    throw new Error("Invalid login session");
+  }
+  return { username: value.username, token: value.token };
+}
 
-        const result = await response.json();
-        console.log("Backend response:", JSON.stringify(result, null, 2));
-        return result;
-    } catch (error) {
-        console.error("Login error:", error);
-        throw error;
-    }
-};
+async function loginUser(user: User): Promise<Session> {
+  const response = await fetch(process.env.EXPO_PUBLIC_API_URL + "/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(user),
+  });
+  if (!response.ok) {
+    throw new Error(`Login failed (HTTP ${response.status})`);
+  }
+  return parseSession(await response.json());
+}
 
-const UserService = {
-    loginUser,
-};
+const UserService = { loginUser };
 
 export default UserService;

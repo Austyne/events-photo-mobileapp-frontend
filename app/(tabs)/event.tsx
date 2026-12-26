@@ -3,9 +3,7 @@ import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { Header } from "@/components/header";
 import { Colors } from "@/constants/theme";
-import { joinEvent } from "@/service/eventService";
 import { type Event } from "@/types";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -23,14 +21,36 @@ import { useAuth } from "@/context/AuthContext";
 import { useThemeMode } from "@/theme/ThemeProvider";
 
 export default function EventScreen() {
+  const { username } = useAuth();
+  const { themeMode } = useThemeMode();
+  const colors = Colors[themeMode];
+
+  if (!username) {
+    return (
+      <ThemedView
+        style={[styles.container, { backgroundColor: colors.background }]}
+      >
+        <Header />
+        <ThemedView style={styles.centerContainer}>
+          <ThemedText style={[styles.errorText, { color: colors.text }]}>
+            Please log in to view events.
+          </ThemedText>
+        </ThemedView>
+      </ThemedView>
+    );
+  }
+
+  return <EventList key={username} currentUsername={username} />;
+}
+
+function EventList({ currentUsername }: { currentUsername: string }) {
+  const { events } = useAuth();
   const [allEvents, setAllEvents] = useState<Event[]>([]);
   const [filteredEvents, setFilteredEvents] = useState<Event[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { isLoggedIn } = useAuth();
-  const [currentUsername, setCurrentUsername] = useState<string | null>(null);
   const { themeMode } = useThemeMode();
   const colors = Colors[themeMode];
   const accent = "#d946ef";
@@ -39,19 +59,11 @@ export default function EventScreen() {
   const muted = themeMode === "dark" ? "#9BA1A6" : "#555";
   const router = useRouter();
 
-  const fetchEvents = async (username: string | null) => {
+  const fetchEvents = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch(
-        process.env.EXPO_PUBLIC_API_URL + "/events",
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await events.getEvents();
 
       if (!response.ok) {
         throw new Error(`Failed to fetch events: ${response.status}`);
@@ -79,7 +91,7 @@ export default function EventScreen() {
           const seenEvents = new Set<string>();
 
           for (const match of eventMatches) {
-            const [_, name, date, hostName, startTime, endTime] = match;
+            const [, name, date, hostName] = match;
             const eventKey = `${name}-${date}`;
 
             if (!seenEvents.has(eventKey)) {
@@ -94,10 +106,6 @@ export default function EventScreen() {
           }
 
           if (extractedEvents.length > 0) {
-            console.log(
-              "Extracted events from malformed JSON:",
-              extractedEvents
-            );
             setAllEvents(extractedEvents);
             setFilteredEvents(extractedEvents);
             return;
@@ -112,11 +120,6 @@ export default function EventScreen() {
       }
 
       if (Array.isArray(data)) {
-        console.log("Raw event data from backend:", data[0]); // Log first event to see structure
-        console.log(
-          "Raw event keys:",
-          data[0] ? Object.keys(data[0]) : "no events"
-        );
         const mappedEvents = data.map((event) => ({
           id: event.id?.toString() || `${event.name}-${event.date}`,
           eventId: event.id, // Keep numeric ID for backend operations
@@ -127,21 +130,10 @@ export default function EventScreen() {
           photoCount: event.pictures?.length || 0,
           usernames: event.usernames || [],
         }));
-        console.log("Mapped event example:", mappedEvents[0]);
-
         setAllEvents(mappedEvents);
-
-        // Filter events to show only those where the current user is a member
-        const userEvents = username
-          ? mappedEvents.filter(
-              (event) => event.usernames && event.usernames.includes(username)
-            )
-          : mappedEvents;
-
-        console.log(
-          `User has ${userEvents.length} of ${mappedEvents.length} events`
-        );
-        setFilteredEvents(userEvents);
+        setFilteredEvents(mappedEvents.filter((event) =>
+          event.usernames.includes(currentUsername)
+        ));
       } else if (data.events && Array.isArray(data.events)) {
         setAllEvents(data.events);
         setFilteredEvents(data.events);
@@ -149,7 +141,6 @@ export default function EventScreen() {
         setAllEvents(data.data);
         setFilteredEvents(data.data);
       } else {
-        console.error("Unexpected data structure:", data);
         setAllEvents([]);
         setFilteredEvents([]);
       }
@@ -159,59 +150,15 @@ export default function EventScreen() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const loadUserAndFetchEvents = async () => {
-    try {
-      const loggedInUser = await AsyncStorage.getItem("loggedInUser");
-      let username = null;
-      if (loggedInUser) {
-        const userData = JSON.parse(loggedInUser);
-        username = userData.username;
-        setCurrentUsername(username);
-        console.log("Filtering events for user:", username);
-      } else {
-        console.log("No logged in user found");
-      }
-      await fetchEvents(username);
-    } catch (error) {
-      console.error("Error loading user:", error);
-      await fetchEvents(null);
-    }
-  };
+  }, [events, currentUsername]);
 
   useFocusEffect(
     useCallback(() => {
-      loadUserAndFetchEvents();
-    }, [])
+      void fetchEvents();
+    }, [fetchEvents])
   );
 
-  if (!isLoggedIn) {
-    return (
-      <ThemedView
-        style={[styles.container, { backgroundColor: colors.background }]}
-      >
-        <Header />
-        <ThemedView style={styles.centerContainer}>
-          <ThemedText style={[styles.errorText, { color: colors.text }]}>
-            Please log in to view events.
-          </ThemedText>
-        </ThemedView>
-      </ThemedView>
-    );
-  }
-
   const handleEventPress = (event: Event) => {
-    console.log(
-      "Event pressed:",
-      event.title,
-      "with eventId:",
-      event.eventId,
-      "eventName:",
-      event.eventName,
-      "full event:",
-      event
-    );
     router.push({
       pathname: "/event-details",
       params: {
@@ -228,13 +175,9 @@ export default function EventScreen() {
 
     if (!query.trim()) {
       // If search is empty, show user's events
-      const userEvents = currentUsername
-        ? allEvents.filter(
-            (event) =>
-              event.usernames && event.usernames.includes(currentUsername)
-          )
-        : allEvents;
-      setFilteredEvents(userEvents);
+      setFilteredEvents(allEvents.filter((event) =>
+        event.usernames?.includes(currentUsername)
+      ));
       setShowAllEvents(false);
       return;
     }
@@ -251,43 +194,21 @@ export default function EventScreen() {
   };
 
   const handleJoinEvent = async (event: Event) => {
-    console.log("handleJoinEvent called with event:", event);
-
-    if (!currentUsername) {
-      console.log("No current username found");
-      Alert.alert("Error", "You must be logged in to join an event");
-      return;
-    }
-
     if (event.usernames && event.usernames.includes(currentUsername)) {
-      console.log("User already member of event");
       Alert.alert("Info", "You are already a member of this event");
       return;
     }
 
     try {
-      console.log(
-        "Joining event:",
-        event.title,
-        "with username:",
-        currentUsername
-      );
-      const response = await joinEvent(event.title, currentUsername);
-
-      console.log("Join event response status:", response.status);
-
+      const response = await events.joinEvent(event.title);
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error("Join event error response:", errorText);
-        throw new Error(
-          `Failed to join event: ${response.status} - ${errorText}`
-        );
+        throw new Error(`Failed to join event: ${response.status}`);
       }
 
       Alert.alert("Success", "You have joined the event!");
 
       // Refresh events
-      await loadUserAndFetchEvents();
+      await fetchEvents();
       setSearchQuery("");
     } catch (error) {
       console.error("Error joining event:", error);
@@ -357,7 +278,7 @@ export default function EventScreen() {
 
         {showAllEvents && searchQuery && (
           <ThemedText style={[styles.searchInfo, { color: muted }]}>
-            Showing all events matching "{searchQuery}"
+            Showing all events matching &quot;{searchQuery}&quot;
           </ThemedText>
         )}
       </View>

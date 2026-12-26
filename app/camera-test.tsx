@@ -1,6 +1,7 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { savePictureToBackend, uploadImageToSupabase } from '@/service/supabaseService';
+import { useAuth } from '@/context/AuthContext';
+import { uploadImageToSupabase } from '@/service/supabaseService';
 import { CameraType, CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
@@ -8,6 +9,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 
 export default function CameraTestScreen() {
   const router = useRouter();
+  const { events } = useAuth();
   const { eventName } = useLocalSearchParams<{ eventName: string }>();
   const [facing, setFacing] = useState<CameraType>('back');
   const [permission, requestPermission] = useCameraPermissions();
@@ -63,17 +65,8 @@ export default function CameraTestScreen() {
         throw new Error('No photo URI received');
       }
 
-      console.log('Photo taken:', photo.uri);
-
-      // Upload to Supabase
-      console.log('Uploading to Supabase...');
       const imageUrl = await uploadImageToSupabase(photo.uri, eventName);
-      console.log('Image uploaded to Supabase:', imageUrl);
-
-      // Save URL to backend
-      console.log('Saving to backend...');
-      await savePictureToBackend(eventName, imageUrl);
-      console.log('Picture saved to backend successfully');
+      await events.savePicture(eventName, imageUrl);
 
       Alert.alert(
         'Success!',

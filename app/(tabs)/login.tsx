@@ -5,7 +5,6 @@ import { useThemeMode } from "@/theme/ThemeProvider";
 import { Colors } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
 import UserService from "@/service/userService";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
@@ -27,7 +26,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const { width } = useWindowDimensions();
   const isSmallScreen = width < 600;
-  const { setIsLoggedIn } = useAuth();
+  const { signIn } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
 
   const handleLogin = async () => {
     if (!username || !password) {
@@ -35,37 +35,19 @@ export default function LoginScreen() {
       return;
     }
 
+    setSubmitting(true);
     try {
-      const result = await UserService.loginUser({ username, password });
-      console.log("Login result:", JSON.stringify(result, null, 2));
-
-      const userDataToSave = {
-        token: result.token,
-        username: result.username,
-      };
-
-      await AsyncStorage.setItem(
-        "loggedInUser",
-        JSON.stringify(userDataToSave)
-      );
-      console.log(
-        "User saved to AsyncStorage:",
-        JSON.stringify(userDataToSave, null, 2)
-      );
-
-      setIsLoggedIn(true);
-
-      Alert.alert("Success", "Login successful!");
-
-      setTimeout(() => {
-        router.push("/(tabs)");
-      }, 100);
-    } catch (error) {
+      const session = await UserService.loginUser({ username, password });
+      await signIn(session);
+      router.replace("/(tabs)");
+    } catch {
       Alert.alert(
         "Error",
         "Login failed. Please check your credentials and network connection."
       );
-      console.error("Login error:", error);
+    } finally {
+      setPassword("");
+      setSubmitting(false);
     }
   };
 
@@ -113,7 +95,7 @@ export default function LoginScreen() {
                     padding: isSmallScreen ? 12 : 16,
                   },
                 ]}
-                placeholder="Enter your username"
+                placeholder="Enter your username or email"
                 placeholderTextColor={colors.icon}
                 value={username}
                 onChangeText={setUsername}
@@ -147,6 +129,7 @@ export default function LoginScreen() {
 
               <TouchableOpacity
                 style={[styles.button, { padding: isSmallScreen ? 12 : 16 }]}
+                disabled={submitting}
                 onPress={handleLogin}
               >
                 <ThemedText
@@ -166,7 +149,7 @@ export default function LoginScreen() {
                     { color: colors.text, fontSize: isSmallScreen ? 12 : 14 },
                   ]}
                 >
-                  Don't have an account?{" "}
+                  Don&apos;t have an account?{" "}
                 </ThemedText>
                 <TouchableOpacity onPress={() => router.push("/(tabs)/signup")}>
                   <ThemedText

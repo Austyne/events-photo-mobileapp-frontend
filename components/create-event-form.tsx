@@ -1,6 +1,7 @@
 import { Colors } from "@/constants/theme";
 import { useThemeMode } from "@/theme/ThemeProvider";
-import { createEvent, type CreateEventData } from "@/service/eventService";
+import { useAuth } from "@/context/AuthContext";
+import type { CreateEventData } from "@/service/eventService";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -23,6 +24,7 @@ type CreateEventFormProps = {
 
 export function CreateEventForm({ onSuccess, onCancel }: CreateEventFormProps) {
   const { themeMode } = useThemeMode();
+  const { events } = useAuth();
   const colors = Colors[themeMode ?? "light"];
   const { width } = useWindowDimensions();
   const isSmallScreen = width < 600;
@@ -100,7 +102,7 @@ export function CreateEventForm({ onSuccess, onCancel }: CreateEventFormProps) {
     setIsSubmitting(true);
 
     try {
-      const response = await createEvent(eventData);
+      const response = await events.createEvent(eventData);
 
       if (!response.ok) {
         const errorText = await response.text();

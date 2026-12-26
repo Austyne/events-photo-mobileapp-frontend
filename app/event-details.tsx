@@ -1,5 +1,6 @@
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
+import { useAuth } from "@/context/AuthContext";
 import { Header } from "@/components/header";
 import { Colors } from "@/constants/theme";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -36,15 +37,14 @@ export default function EventDetailsScreen() {
   const {
     id,
     title,
-    eventId: paramEventId,
     eventName: paramEventName,
   } = useLocalSearchParams<{
     id: string;
     title: string;
-    eventId?: string;
     eventName?: string;
   }>();
   const router = useRouter();
+  const { events } = useAuth();
   const [event, setEvent] = useState<EventDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export default function EventDetailsScreen() {
   const muted = themeMode === "dark" ? "#9BA1A6" : "#555";
 
   const { width: screenWidth } = Dimensions.get("window");
-  const { columns, tileSize, gap } = useMemo(() => {
+  const { tileSize, gap } = useMemo(() => {
     const cols = screenWidth >= 900 ? 3 : 2;
     const gapSize = 12;
     const sectionPadding = 16 * 2; // imagesSection horizontal padding
@@ -67,29 +67,14 @@ export default function EventDetailsScreen() {
     return { columns: cols, tileSize: size, gap: gapSize };
   }, [screenWidth]);
 
-  // Refresh event details when screen comes into focus
-  useFocusEffect(
-    useCallback(() => {
-      fetchEventDetails();
-    }, [id, title])
-  );
-
-  const fetchEventDetails = async () => {
+  const fetchEventDetails = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
       // Fetch event by name (title is the event name)
       const eventName = title || id;
-      const response = await fetch(
-        `${process.env.EXPO_PUBLIC_API_URL}/events`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      const response = await events.getEvents();
 
       if (!response.ok) {
         throw new Error(`Failed to fetch event details: ${response.status}`);
@@ -107,7 +92,7 @@ export default function EventDetailsScreen() {
           /"name":"([^"]+)","date":"([^"]+)","hostName":"([^"]+)","startTime":"([^"]+)","endTime":"([^"]+)"/
         );
         if (eventMatch) {
-          const [_, name, date, hostName, startTime, endTime] = eventMatch;
+          const [, name, date, hostName, startTime, endTime] = eventMatch;
           setEvent({
             name: name,
             date: date,
@@ -133,10 +118,6 @@ export default function EventDetailsScreen() {
         throw new Error("Event not found");
       }
 
-      console.log("Event data from API:", eventData);
-      console.log("Event data keys:", Object.keys(eventData));
-      console.log("Event ID field:", eventData.id, eventData.eventId);
-
       setEvent({
         id: eventData.id,
         name: eventData.name,
@@ -161,7 +142,14 @@ export default function EventDetailsScreen() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [events, id, title]);
+
+  // Refresh when returning from the camera.
+  useFocusEffect(
+    useCallback(() => {
+      void fetchEventDetails();
+    }, [fetchEventDetails])
+  );
 
   const openImageFullscreen = (imageUri: string) => {
     setSelectedImage(imageUri);
@@ -175,20 +163,7 @@ export default function EventDetailsScreen() {
     // Use event name as identifier since backend doesn't return numeric IDs
     const identifier = paramEventName || event?.name || title;
 
-    console.log("Camera button pressed:", {
-      paramEventName,
-      eventName: event?.name,
-      identifier,
-      fullEvent: event,
-    });
-
     if (!identifier) {
-      console.error("No event identifier available", {
-        paramEventName,
-        eventName: event?.name,
-        title,
-        event,
-      });
       alert(
         "Cannot open camera: Event name is missing. Please try reopening this event from the events list."
       );

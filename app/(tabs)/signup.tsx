@@ -58,16 +58,15 @@ export default function SignupScreen() {
       );
 
       if (!response.ok) {
-        const errorData = await response.text();
-        console.error("Server error response:", errorData);
         throw new Error(`HTTP error! status: ${response.status}`);
       }
 
       Alert.alert("Success", "Account created successfully!");
       router.push("/(tabs)/login");
-    } catch (error) {
+    } catch {
       Alert.alert("Error", "Registration failed. Please try again.");
-      console.error("Signup error:", error);
+    } finally {
+      setPassword("");
     }
   };
 

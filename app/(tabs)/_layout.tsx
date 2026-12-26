@@ -1,8 +1,6 @@
 import { Tabs } from "expo-router";
-import React, { useState } from "react";
+import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { HapticTab } from "@/components/haptic-tab";
-import { IconSymbol } from "@/components/ui/icon-symbol";
 import { Colors } from "@/constants/theme";
 import { useThemeMode } from "@/theme/ThemeProvider";
 import { useAuth } from "@/context/AuthContext";
@@ -10,7 +8,6 @@ import {
   House,
   LogIn,
   PlusCircle,
-  UserPlus,
   Calendar,
   CalendarDays,
 } from "lucide-react-native";
